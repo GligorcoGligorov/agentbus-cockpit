@@ -141,6 +141,10 @@ interface ConvoColumnProps {
   // as one .jsonl file, reporting progress and stopping when the signal is
   // aborted. Rejects with the API's words.
   onExport?: (sessionId: string, opts: SessionEventsOptions) => Promise<void>;
+  // On a narrow screen, whether another column is shown in place of this one.
+  // A running export stops when the conversation is left this way, as it does
+  // on unmount: its Cancel would be out of reach.
+  hidden?: boolean;
 }
 
 // Why an archive could not be done: the session has no record yet.
@@ -403,6 +407,7 @@ export const ConvoColumn: React.FC<ConvoColumnProps> = ({
   archived,
   onArchiveSession,
   onExport,
+  hidden = false,
 }) => {
   // A turn's folder is shown when it is not the session's: by name when the
   // service lists its reference.
@@ -421,9 +426,13 @@ export const ConvoColumn: React.FC<ConvoColumnProps> = ({
   const [exported, setExported] = useState(0);
   const [exportError, setExportError] = useState<string | null>(null);
   // The running export's controller: Cancel aborts it, and so does leaving
-  // the session, so a long read never keeps going for a session not shown.
+  // the session or, on a narrow screen, its column, so a long read never keeps
+  // going for a session not shown.
   const exportAbort = useRef<AbortController | null>(null);
   useEffect(() => () => exportAbort.current?.abort(), [session.id]);
+  useEffect(() => {
+    if (hidden) exportAbort.current?.abort();
+  }, [hidden]);
   const [archiving, setArchiving] = useState(false);
   const [archiveError, setArchiveError] = useState<string | null>(null);
   // Archive is only a view and reversible, so it is a direct toggle: no

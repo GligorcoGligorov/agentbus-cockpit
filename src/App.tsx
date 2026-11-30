@@ -1886,6 +1886,7 @@ export const App: React.FC<AppProps> = ({ dataSource: propDataSource, sourceLabe
           }
           onArchiveSession={archiveSession}
           onExport={exportSession}
+          hidden={columns.narrow && columns.column === 'sessions'}
           commands={commandsBySession[sessionView.id]}
           approvals={<ApprovalsPanel dataSource={dataSource} sessionId={sessionView.id} />}
           onBack={() => columns.back('convo')}

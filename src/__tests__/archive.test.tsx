@@ -178,6 +178,39 @@ describe('Export', () => {
     expect(signal!.aborted).toBe(true);
   });
 
+  it('on a narrow screen, going back to Sessions stops a running export', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query === '(max-width: 900px)',
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+    window.history.replaceState(null, '', '/');
+    try {
+      let signal: AbortSignal | undefined;
+      const getSessionEvents = vi.fn((_id: string, opts?: { signal?: AbortSignal }) => {
+        signal = opts?.signal;
+        return new Promise<unknown[]>(() => undefined);
+      });
+      const { r } = await open({ getSessionEvents, archiveSession: vi.fn() });
+      await click(r.container.querySelector('#sessions button.sess'));
+      await flush();
+      await click(r.container.querySelector('#c-head .c-export'));
+      expect(signal!.aborted).toBe(false);
+      await click(r.container.querySelector('#c-head .col-back'));
+      await act(async () => {
+        await new Promise((res) => setTimeout(res, 20));
+      });
+      expect(signal!.aborted).toBe(true);
+      r.unmount();
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+
   it('names the file from the conversation name and id', () => {
     expect(recordFileName('Fix the login bug!', '5e7d3ab9cfae753b')).toBe('fix-the-login-bug-5e7d3ab9cfae753b.jsonl');
     expect(recordFileName('5e7d3ab9cfae753b', '5e7d3ab9cfae753b')).toBe('5e7d3ab9cfae753b.jsonl');
@@ -253,6 +286,17 @@ describe('The live source', () => {
     const src = new LiveDataSource({ baseUrl: 'http://cockpit.test', token: 'tok' });
     expect(await src.getSessionEvents('c1', { onProgress: (n) => seen.push(n) })).toHaveLength(3);
     expect(seen).toEqual([2, 2, 3]);
+  });
+
+  it('a Cancel heard on the last page rejects, so a cancelled export saves nothing', async () => {
+    const ctl = new AbortController();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response(JSON.stringify({ store: 's', events: [{ seq: 1 }], next_after: null }), { status: 200 }))
+    );
+    const src = new LiveDataSource({ baseUrl: 'http://cockpit.test', token: 'tok' });
+    const read = src.getSessionEvents('c1', { signal: ctl.signal, onProgress: () => ctl.abort() });
+    await expect(read).rejects.toMatchObject({ name: 'AbortError' });
   });
 
   it('stops between pages when the signal is aborted, and asks for no later page', async () => {

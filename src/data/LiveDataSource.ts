@@ -676,6 +676,8 @@ export class LiveDataSource implements DataSource {
         const data = await res.json();
         events.push(...((data.events || []) as unknown[]));
         onProgress?.(events.length);
+        // A Cancel heard in onProgress stops even the last page from counting.
+        signal?.throwIfAborted();
         if (data.next_after === null || data.next_after === undefined) return events;
         cursor = { store: data.store, after: data.next_after };
       }
