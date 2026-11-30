@@ -141,9 +141,9 @@ interface ConvoColumnProps {
   // as one .jsonl file, reporting progress and stopping when the signal is
   // aborted. Rejects with the API's words.
   onExport?: (sessionId: string, opts: SessionEventsOptions) => Promise<void>;
-  // On a narrow screen, whether another column is shown in place of this one.
-  // A running export stops when the conversation is left this way, as it does
-  // on unmount: its Cancel would be out of reach.
+  // On a narrow screen, whether another column (Sessions or a turn) is shown
+  // in place of this one. A running export stops when the conversation is
+  // hidden this way, as it does on unmount: its Cancel would be out of reach.
   hidden?: boolean;
 }
 

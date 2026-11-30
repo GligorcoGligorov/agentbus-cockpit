@@ -211,6 +211,37 @@ describe('Export', () => {
     }
   });
 
+  it('on a narrow screen, opening a turn stops a running export too', async () => {
+    Object.defineProperty(window, 'matchMedia', {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query === '(max-width: 900px)',
+        media: query,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+      }),
+    });
+    window.history.replaceState(null, '', '/');
+    try {
+      let signal: AbortSignal | undefined;
+      const getSessionEvents = vi.fn((_id: string, opts?: { signal?: AbortSignal }) => {
+        signal = opts?.signal;
+        return new Promise<unknown[]>(() => undefined);
+      });
+      const { r } = await open({ getSessionEvents, archiveSession: vi.fn() });
+      await click(r.container.querySelector('#sessions button.sess'));
+      await flush();
+      await click(r.container.querySelector('#c-head .c-export'));
+      expect(signal!.aborted).toBe(false);
+      await click(r.container.querySelector('#convo .tb.pick'));
+      await flush();
+      expect(signal!.aborted).toBe(true);
+      r.unmount();
+    } finally {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    }
+  });
+
   it('names the file from the conversation name and id', () => {
     expect(recordFileName('Fix the login bug!', '5e7d3ab9cfae753b')).toBe('fix-the-login-bug-5e7d3ab9cfae753b.jsonl');
     expect(recordFileName('5e7d3ab9cfae753b', '5e7d3ab9cfae753b')).toBe('5e7d3ab9cfae753b.jsonl');
